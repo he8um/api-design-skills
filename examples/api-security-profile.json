@@ -1,0 +1,65 @@
+{
+  "classification": "public",
+  "dataClasses": ["account metadata", "business-confidential data"],
+  "actors": [
+    {"type": "human-user", "identityProvider": "OIDC provider"},
+    {"type": "workload", "identityProvider": "OAuth authorization server"}
+  ],
+  "authentication": {
+    "users": "Authorization Code with PKCE",
+    "workloads": "Client credentials with managed workload identity where available",
+    "transport": "TLS required"
+  },
+  "authorization": {
+    "default": "deny",
+    "checks": ["scope", "tenant", "object", "property", "state transition"]
+  },
+  "tokenValidation": {
+    "required": ["signature", "issuer", "audience", "expiration", "token type"],
+    "queryParametersAllowed": false
+  },
+  "tenantIsolation": {
+    "source": "validated identity plus server-side membership",
+    "storage": "tenant-scoped queries",
+    "cache": "tenant and authorization included in key"
+  },
+  "abuseControls": {
+    "rateLimits": ["principal", "tenant", "operation", "cost"],
+    "limits": ["body size", "page size", "concurrency", "export range"]
+  },
+  "networkControls": {
+    "egress": "allowlisted destinations for outbound calls",
+    "ssrf": "DNS/IP revalidation, redirect limits, metadata endpoint blocking"
+  },
+  "loggingAndPrivacy": {
+    "redact": ["authorization", "cookies", "tokens", "sensitive payload fields"],
+    "audit": ["authentication decision", "authorization denial", "admin mutation"]
+  },
+  "threats": [
+    {
+      "id": "AUTHZ-001",
+      "threat": "Cross-tenant object access",
+      "impact": "Unauthorized disclosure or mutation of another tenant's data",
+      "controls": ["server-side tenant and object authorization", "tenant-scoped persistence queries"],
+      "verification": ["negative test with valid token from another tenant"],
+      "residualRisk": "Implementation regression mitigated by mandatory contract and integration tests"
+    },
+    {
+      "id": "ABUSE-001",
+      "threat": "Unrestricted resource consumption",
+      "impact": "Availability degradation and cost amplification",
+      "controls": ["quotas", "timeouts", "bounded requests", "load shedding"],
+      "verification": ["boundary and sustained abuse tests"],
+      "residualRisk": "Distributed attacks require infrastructure-level controls"
+    }
+  ],
+  "securityTests": [
+    "wrong issuer and audience",
+    "expired token",
+    "cross-tenant identifier",
+    "mass assignment",
+    "oversized payload",
+    "rate-limit enforcement",
+    "SSRF destination bypass"
+  ]
+}

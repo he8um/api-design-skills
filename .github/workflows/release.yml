@@ -1,0 +1,51 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+        with:
+          persist-credentials: false
+      - name: Set up Python
+        uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6.3.0
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: requirements-dev.txt
+      - name: Install dependencies
+        run: python -m pip install --requirement requirements-dev.txt
+      - name: Test and package
+        run: |
+          set -euo pipefail
+          python -m unittest discover -s tests -v
+          python tools/validate_skill.py api-design-skills
+          python api-design-skills/scripts/validate_api_blueprint.py examples/api-blueprint.json
+          python api-design-skills/scripts/audit_openapi.py examples/openapi.yaml --strict
+          python api-design-skills/scripts/validate_asyncapi.py examples/asyncapi.yaml --strict
+          python tools/package_skill.py api-design-skills dist
+          sha256sum dist/skill.zip > dist/SHA256SUMS.txt
+      - name: Create or update GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
+            gh release upload "$GITHUB_REF_NAME" dist/skill.zip dist/SHA256SUMS.txt --clobber
+          else
+            gh release create "$GITHUB_REF_NAME" dist/skill.zip dist/SHA256SUMS.txt --generate-notes --verify-tag
+          fi

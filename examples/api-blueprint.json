@@ -1,0 +1,126 @@
+{
+  "metadata": {
+    "name": "Example API",
+    "version": "1.0.0",
+    "status": "draft",
+    "owner": "Example Platform Team",
+    "generatedAt": "2026-07-14T09:00:00Z",
+    "sourceBaseline": "OpenAPI 3.2.0, AsyncAPI 3.1.0, RFC 9457, OAuth Security BCP"
+  },
+  "context": {
+    "purpose": "Provide a secure public API for managing example resources.",
+    "audience": ["partner applications", "first-party web application"],
+    "exposure": "public",
+    "constraints": ["multi-tenant", "regional deployment", "backward-compatible evolution"],
+    "dataClassification": ["account metadata", "business-confidential data"],
+    "sloSummary": "99.9% monthly availability and p95 read latency below 300 ms."
+  },
+  "protocols": [
+    {
+      "type": "rest",
+      "role": "Synchronous management API",
+      "status": "primary",
+      "specificationVersion": "OpenAPI 3.2.0",
+      "rationale": "Broad partner interoperability and resource-oriented operations.",
+      "tradeoffs": ["Requires explicit endpoint and compatibility governance"]
+    },
+    {
+      "type": "webhook",
+      "role": "Provider-initiated change notifications",
+      "status": "secondary",
+      "rationale": "Avoid polling while keeping consumers decoupled.",
+      "tradeoffs": ["Requires signing, retries, replay protection, and delivery observability"]
+    }
+  ],
+  "domain": {
+    "capabilities": ["create example", "read example", "list examples", "update example", "delete example"],
+    "resources": [
+      {
+        "name": "Example",
+        "identifier": "opaque string",
+        "states": ["active", "deleted"],
+        "owner": "Example Platform Team"
+      }
+    ],
+    "events": [
+      {"type": "example.changed.v1", "owner": "Example Platform Team", "delivery": "signed webhook"}
+    ],
+    "invariants": ["Every example belongs to exactly one tenant", "Deleted examples cannot be updated"],
+    "ownership": [{"capability": "Examples", "team": "Example Platform Team"}]
+  },
+  "contracts": {
+    "artifacts": ["openapi.yaml", "webhook-contract.json", "problem-catalog.json"],
+    "errorModel": "RFC 9457 Problem Details with stable domain codes",
+    "pagination": "Opaque cursor with deterministic ID tie-breaker and maximum page size 100",
+    "idempotency": "Mutation idempotency keys scoped to tenant, principal, and operation for 24 hours",
+    "concurrency": "Strong ETag with If-Match for updates and deletes",
+    "longRunningOperations": "202 Accepted with durable operation resources for bulk work"
+  },
+  "security": {
+    "authentication": {
+      "profile": "OAuth 2.0 authorization code with PKCE for users and client credentials for workloads",
+      "tokenLocation": "Authorization header only"
+    },
+    "authorization": {
+      "model": "deny-by-default scopes plus server-side tenant and object checks",
+      "objectChecks": true,
+      "propertyChecks": true
+    },
+    "tenantIsolation": {
+      "source": "validated token and server-side relationship lookup",
+      "cacheIsolation": "tenant and authorization dimensions included in cache key"
+    },
+    "abuseControls": {
+      "rateLimits": "per principal, tenant, operation, and cost tier",
+      "payloadLimits": "1 MiB JSON body and bounded collection parameters"
+    },
+    "threats": [
+      {
+        "id": "API1",
+        "threat": "Cross-tenant object access",
+        "controls": ["server-side object authorization", "tenant-scoped queries", "negative tests"],
+        "verification": ["attempt access using a valid token from another tenant"]
+      },
+      {
+        "id": "API4",
+        "threat": "Unrestricted resource consumption",
+        "controls": ["quotas", "timeouts", "page limits", "concurrency limits"],
+        "verification": ["load and abuse tests at documented limits"]
+      }
+    ],
+    "secrets": {"storage": "managed secret store", "rotation": "supported without downtime"},
+    "privacy": {"logs": "payloads and tokens excluded", "retention": "documented by data class"}
+  },
+  "reliability": {
+    "timeouts": {"server": "10 seconds", "dependencyBudget": "8 seconds"},
+    "retries": {"policy": "idempotent operations only, exponential backoff with jitter and total budget"},
+    "limits": {"pageSize": 100, "bodyBytes": 1048576, "bulkItems": 1000},
+    "observability": {"fields": ["operationId", "requestId", "traceId", "tenant", "status", "latency"]},
+    "slo": {"availability": "99.9% monthly", "latency": "p95 below 300 ms for reads"}
+  },
+  "compatibility": {
+    "strategy": "Additive evolution within v1 and explicit major path version for unavoidable breaks",
+    "breakingChangePolicy": "Blocked by contract diff unless migration and approval are recorded",
+    "deprecationPolicy": "Runtime Deprecation and Sunset signals plus migration guide and usage outreach",
+    "supportWindow": "At least 12 months for public breaking migrations"
+  },
+  "testing": {
+    "contract": ["validate examples", "provider conformance", "consumer contract tests"],
+    "security": ["object authorization", "cross-tenant access", "token audience", "mass assignment", "rate limits"],
+    "compatibility": ["old client against new provider", "breaking-change diff"],
+    "resilience": ["dependency timeout", "retry storm", "webhook replay", "regional failover"]
+  },
+  "operations": {
+    "ownership": ["Example Platform Team", "Security Engineering"],
+    "runbooks": ["authentication incident", "dependency degradation", "webhook delivery failure"],
+    "releaseGates": ["contract validation", "security review", "compatibility diff", "conformance tests", "rollback readiness"]
+  },
+  "implementationPlan": [
+    {"order": 1, "action": "Approve domain and protocol decision", "owner": "API architect", "validation": "Architecture decision review"},
+    {"order": 2, "action": "Finalize OpenAPI and security profile", "owner": "API team", "validation": "Lint, validator, and threat-model review", "dependencies": [1]},
+    {"order": 3, "action": "Implement provider and contract tests", "owner": "Engineering", "validation": "Provider conformance suite", "dependencies": [2]},
+    {"order": 4, "action": "Publish docs, SDK, and migration policy", "owner": "Developer experience", "validation": "Consumer acceptance test", "dependencies": [3]}
+  ],
+  "assumptions": ["The identity provider supports PKCE and workload client authentication"],
+  "openQuestions": ["Whether high-assurance partners require sender-constrained access tokens"]
+}

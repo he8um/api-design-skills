@@ -1,0 +1,30 @@
+name: Bug report
+description: Report incorrect guidance, validation, packaging, or repository behavior.
+title: "bug: "
+labels: [bug]
+body:
+  - type: textarea
+    id: description
+    attributes:
+      label: Description
+      description: What happened and what should have happened?
+    validations:
+      required: true
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: Reproduction
+      description: Provide a minimal redacted artifact or command sequence.
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version or commit
+    validations:
+      required: true
+  - type: textarea
+    id: security
+    attributes:
+      label: Security or compatibility impact
+      description: Do not include secrets. Use private reporting for vulnerabilities.
